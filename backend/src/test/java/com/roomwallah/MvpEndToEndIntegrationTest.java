@@ -88,7 +88,7 @@ public class MvpEndToEndIntegrationTest {
         String ownerToken = JsonPath.read(ownerLoginResult.getResponse().getContentAsString(), "$.data.accessToken");
 
 
-        // 3. Create Property
+        // 3. Create Property (immediately published as ACTIVE without admin approval)
         AddressDto address = new AddressDto("Apt 1", "Main St", "City", "State", "Country", "123456");
         CreatePropertyRequest createProp = CreatePropertyRequest.builder()
                 .title("Luxury Apartment")
@@ -104,61 +104,13 @@ public class MvpEndToEndIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(createProp)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.status").value("DRAFT"))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
                 .andReturn();
         
         String propertyIdStr = JsonPath.read(createPropResult.getResponse().getContentAsString(), "$.data.id");
         UUID propertyId = UUID.fromString(propertyIdStr);
 
-        // 4. Submit Property
-        mockMvc.perform(post("/api/v1/properties/" + propertyId + "/submit")
-                .header("Authorization", "Bearer " + ownerToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("PENDING_VERIFICATION"));
-
-        // 5. Register Admin
-        RegisterRequest adminReg = RegisterRequest.builder()
-                .fullName("Test Admin")
-                .email("admin.e2e@example.com")
-                .phone("+917777777777")
-                .password("Password123!")
-                .role(UserRole.ADMIN)
-                .build();
-        
-        mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(adminReg)))
-                .andExpect(status().isOk());
-
-        User adminUser = userRepository.findByEmail("admin.e2e@example.com").orElseThrow();
-        adminUser.setEmailVerified(true);
-        userRepository.save(adminUser);
-
-        // Login Admin
-        LoginRequest adminLogin = new LoginRequest("admin.e2e@example.com", "Password123!");
-        MvcResult adminLoginResult = mockMvc.perform(post("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(adminLogin)))
-                .andExpect(status().isOk())
-                .andReturn();
-
-        String adminToken = JsonPath.read(adminLoginResult.getResponse().getContentAsString(), "$.data.accessToken");
-
-        // 6. Admin Approve Property
-        
-        // Setup: Verify owner email and phone directly in the DB to satisfy publication rules
-        User owner = userRepository.findById(ownerId).orElseThrow();
-        owner.setEmailVerified(true);
-        owner.setPhoneVerified(true);
-        owner.setIdentityVerified(true);
-        userRepository.save(owner);
-
-        mockMvc.perform(post("/api/v1/properties/" + propertyId + "/publish")
-                .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
-
-        // 7. Register Tenant
+        // 4. Register Tenant & Login (no admin approval needed for property)
         RegisterRequest tenantReg = RegisterRequest.builder()
                 .fullName("Test Tenant")
                 .email("tenant.e2e@example.com")
@@ -185,6 +137,11 @@ public class MvpEndToEndIntegrationTest {
                 .andReturn();
 
         String tenantToken = JsonPath.read(tenantLoginResult.getResponse().getContentAsString(), "$.data.accessToken");
+
+        // 5. Verify unauthorized user (tenant) cannot pause/delete owner's property
+        mockMvc.perform(post("/api/v1/properties/" + propertyId + "/pause")
+                .header("Authorization", "Bearer " + tenantToken))
+                .andExpect(status().isBadRequest());
 
         // 8. Tenant Search Property
         mockMvc.perform(get("/api/v1/search?propertyType=APARTMENT")

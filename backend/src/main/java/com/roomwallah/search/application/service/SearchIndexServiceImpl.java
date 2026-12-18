@@ -230,8 +230,18 @@ public class SearchIndexServiceImpl implements SearchIndexService {
         doc.setSlug(property.getSlug());
         doc.setTitle(property.getTitle());
         doc.setDescription(property.getDescription());
-        doc.setCity(property.getAddress() != null ? property.getAddress().getCity() : "");
-        doc.setLocality(property.getAddress() != null && property.getAddress().getLine2() != null ? property.getAddress().getLine2() : doc.getCity());
+        String city = property.getAddress() != null && property.getAddress().getCity() != null
+                ? property.getAddress().getCity().trim() : "";
+        String locality = city;
+        if (property.getAddress() != null) {
+            if (property.getAddress().getLine2() != null && !property.getAddress().getLine2().isBlank()) {
+                locality = property.getAddress().getLine2().trim();
+            } else if (property.getAddress().getLine1() != null && !property.getAddress().getLine1().isBlank()) {
+                locality = property.getAddress().getLine1().trim();
+            }
+        }
+        doc.setCity(city);
+        doc.setLocality(locality);
         doc.setState(property.getAddress() != null ? property.getAddress().getState() : null);
         doc.setCountry(property.getAddress() != null ? property.getAddress().getCountry() : null);
         doc.setPropertyType(property.getPropertyType().name());
@@ -385,7 +395,7 @@ public class SearchIndexServiceImpl implements SearchIndexService {
     private int getMediaCount(UUID propertyId) {
         try {
             Number count = (Number) entityManager.createNativeQuery(
-                    "SELECT COUNT(*) FROM property_media WHERE property_id = :propertyId")
+                    "SELECT COUNT(*) FROM property_media WHERE property_id = :propertyId AND deleted = false")
                     .setParameter("propertyId", propertyId)
                     .getSingleResult();
             return count != null ? count.intValue() : 0;

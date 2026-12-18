@@ -65,6 +65,40 @@ public class SearchController {
     private static final int DEFAULT_TRENDING_LIMIT = 10;
     private static final int MAX_TRENDING_LIMIT = 50;
 
+    public ApiResponse<SearchResponseDto> search(
+            String q,
+            String city,
+            String locality,
+            String propertyType,
+            String listingPurpose,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Integer bedrooms,
+            Integer bathrooms,
+            Boolean petFriendly,
+            Boolean ownerVerified,
+            Double latitude,
+            Double longitude,
+            Double radiusKm,
+            String sortBy,
+            String sortDir,
+            String cursor,
+            Integer size,
+            Boolean explain,
+            String experimentalBucket,
+            String deviceId,
+            HttpServletRequest httpRequest
+    ) {
+        return search(
+                q, city, locality, propertyType, listingPurpose, minPrice, maxPrice,
+                bedrooms, bathrooms, petFriendly, ownerVerified,
+                null, null, null, null, null, null,
+                null, null, null, null,
+                latitude, longitude, radiusKm,
+                sortBy, sortDir, cursor, size, explain, experimentalBucket, deviceId, httpRequest
+        );
+    }
+
     @GetMapping
     @Operation(summary = "Search properties with filters, sorting, and cursor-based pagination")
     public ApiResponse<SearchResponseDto> search(
@@ -79,6 +113,16 @@ public class SearchController {
             @RequestParam(required = false) Integer bathrooms,
             @RequestParam(required = false) Boolean petFriendly,
             @RequestParam(required = false) Boolean ownerVerified,
+            @RequestParam(required = false) String furnishingStatus,
+            @RequestParam(required = false) Integer parkingCount,
+            @RequestParam(required = false) String facingDirection,
+            @RequestParam(required = false) java.time.LocalDate availabilityDate,
+            @RequestParam(required = false) Integer minTrustScore,
+            @RequestParam(required = false) List<String> amenities,
+            @RequestParam(required = false) Double bboxNorthEastLat,
+            @RequestParam(required = false) Double bboxNorthEastLon,
+            @RequestParam(required = false) Double bboxSouthWestLat,
+            @RequestParam(required = false) Double bboxSouthWestLon,
             @RequestParam(required = false) Double latitude,
             @RequestParam(required = false) Double longitude,
             @RequestParam(required = false) Double radiusKm,
@@ -144,6 +188,16 @@ public class SearchController {
                 .bathrooms(bathrooms)
                 .petFriendly(petFriendly)
                 .ownerVerified(ownerVerified)
+                .furnishingStatus(furnishingStatus)
+                .parkingCount(parkingCount)
+                .facingDirection(facingDirection)
+                .availabilityDate(availabilityDate)
+                .minTrustScore(minTrustScore)
+                .amenities(amenities)
+                .bboxNorthEastLat(bboxNorthEastLat)
+                .bboxNorthEastLon(bboxNorthEastLon)
+                .bboxSouthWestLat(bboxSouthWestLat)
+                .bboxSouthWestLon(bboxSouthWestLon)
                 .geoRadius(geoRadius)
                 .build();
 

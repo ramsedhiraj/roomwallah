@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as zod from 'zod';
-import { apiClient } from '../services/api';
+import { apiClient, getApiErrorMessage } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import TrustExplanationDialog from '../components/TrustExplanationDialog';
+import { getFullMediaUrl } from '../utils';
 
 const profileSchema = zod.object({
   fullName: zod.string().min(2, 'Name must be at least 2 characters').max(100, 'Name must not exceed 100 characters'),
@@ -86,7 +87,7 @@ export default function ProfilePage() {
       setStatusMessage({ type: 'success', text: 'Profile updated successfully!' });
     } catch (err: any) {
       logError('Failed to update profile', err);
-      setStatusMessage({ type: 'error', text: err.response?.data?.message || 'Failed to update profile.' });
+      setStatusMessage({ type: 'error', text: getApiErrorMessage(err, 'Failed to update profile.') });
     }
   };
 
@@ -160,7 +161,7 @@ export default function ProfilePage() {
           <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 text-center shadow-xl backdrop-blur-md">
             <div className="relative group w-32 h-32 mx-auto mb-4">
               <img
-                src={profile?.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(profile?.fullName || 'User')}`}
+                src={profile?.avatarUrl ? getFullMediaUrl(profile.avatarUrl) : `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(profile?.fullName || 'User')}`}
                 alt="Avatar"
                 className="w-full h-full rounded-full object-cover border-4 border-slate-800 group-hover:opacity-75 transition-all"
               />

@@ -11,10 +11,29 @@ export const API_URL = getNormalizedApiUrl();
 
 export const apiClient = axios.create({
   baseURL: API_URL,
+  timeout: 20000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+export const getApiErrorMessage = (err: any, fallback = 'Something went wrong. Please try again.'): string => {
+  if (!err) return fallback;
+  if (err.code === 'ECONNABORTED' || err.message?.toLowerCase().includes('timeout')) {
+    return 'The server took too long to respond (it may be waking up). Please try again.';
+  }
+  if (!err.response) {
+    return 'Unable to connect to the server. Please check your connection and try again.';
+  }
+  const data = err.response.data;
+  if (Array.isArray(data?.errors) && data.errors.length > 0) {
+    return data.errors.join(', ');
+  }
+  if (typeof data?.message === 'string' && data.message.trim().length > 0) {
+    return data.message;
+  }
+  return fallback;
+};
 
 // Flag to prevent multiple concurrent token refresh calls
 let isRefreshing = false;
@@ -84,6 +103,7 @@ apiClient.interceptors.response.use(
     const isAuthEndpoint = originalRequest?.url && (
       originalRequest.url.includes('/auth/login') ||
       originalRequest.url.includes('/auth/register') ||
+      originalRequest.url.includes('/auth/google') ||
       originalRequest.url.includes('/auth/verify-email') ||
       originalRequest.url.includes('/auth/resend-verification') ||
       originalRequest.url.includes('/auth/refresh') ||

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { 
-  Menu, X, Shield, LogOut, User as UserIcon, Settings, 
+  Menu, X, LogOut, User as UserIcon, Settings, 
   Building2, Search, Heart, PlusCircle, Compass, Home as HomeIcon,
   CalendarDays, CheckCircle2
 } from 'lucide-react';
@@ -103,6 +103,16 @@ export default function MainLayout() {
               >
                 Explore Properties
               </Link>
+              {isAuthenticated && (
+                <Link 
+                  to="/dashboard" 
+                  className={`px-3 py-1.5 rounded-lg transition-colors ${
+                    isActive('/dashboard') ? 'text-white bg-slate-800/60 font-semibold' : 'hover:text-white hover:bg-slate-800/40'
+                  }`}
+                >
+                  Dashboard
+                </Link>
+              )}
               <Link 
                 to="/#features" 
                 className="px-3 py-1.5 rounded-lg hover:text-white hover:bg-slate-800/40 transition-colors"
@@ -179,6 +189,13 @@ export default function MainLayout() {
                         </div>
 
                         <div className="py-1 space-y-0.5">
+                          <Link
+                            to="/dashboard"
+                            className="flex items-center space-x-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition-colors"
+                          >
+                            <HomeIcon className="w-3.5 h-3.5 text-slate-400" />
+                            <span>Dashboard</span>
+                          </Link>
                           <Link
                             to="/profile"
                             className="flex items-center space-x-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition-colors"
@@ -289,6 +306,12 @@ export default function MainLayout() {
               </Link>
               {isAuthenticated ? (
                 <>
+                  <Link
+                    to="/dashboard"
+                    className="block px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-slate-800/60"
+                  >
+                    Dashboard
+                  </Link>
                   <Link
                     to="/listings"
                     className="block px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60"
@@ -427,7 +450,7 @@ export default function MainLayout() {
               <h3 className="text-xs font-bold text-slate-300 uppercase tracking-widest mb-4">Discover</h3>
               <ul className="space-y-2.5 text-sm text-slate-400">
                 <li><Link to="/search" className="hover:text-white transition-colors">Rental Homes</Link></li>
-                <li><Link to="/search?purpose=SALE" className="hover:text-white transition-colors">Buy Property</Link></li>
+                <li><Link to="/search?listingPurpose=SALE" className="hover:text-white transition-colors">Buy Property</Link></li>
                 <li><Link to="/listings/create" className="hover:text-white transition-colors">Post Free Listing</Link></li>
                 <li><Link to="/status" className="hover:text-white transition-colors">System Health</Link></li>
               </ul>

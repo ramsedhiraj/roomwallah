@@ -89,6 +89,13 @@ public class PropertyFacadeImpl implements PropertyFacade {
     @Override
     @Transactional
     public PropertyResponse approveAndPublish(UUID propertyId) {
+        User currentUser = currentUserProvider.getCurrentUser();
+        Property existing = propertyRepository.findById(propertyId)
+            .filter(p -> !p.isDeleted())
+            .orElseThrow(() -> new ResourceNotFoundException("Property not found with ID: " + propertyId));
+        if (!existing.getOwnerId().equals(currentUser.getId()) && currentUser.getRole() != com.roomwallah.user.entity.UserRole.ADMIN) {
+            throw new IllegalArgumentException("User does not own this property");
+        }
         Property property = propertyPublicationService.approveAndPublish(propertyId);
         return mapToResponse(property);
     }

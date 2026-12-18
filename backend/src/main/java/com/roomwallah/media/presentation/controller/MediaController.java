@@ -229,6 +229,7 @@ public class MediaController {
             else if (key.endsWith(".pdf")) contentType = "application/pdf";
             
             return ResponseEntity.ok()
+                    .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
                     .contentType(org.springframework.http.MediaType.parseMediaType(contentType))
                     .body(resource);
         } catch (Exception e) {

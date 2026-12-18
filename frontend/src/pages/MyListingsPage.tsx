@@ -16,8 +16,9 @@ import {
   Check,
   Image as ImageIcon
 } from 'lucide-react';
-import { apiClient } from '../services/api';
+import { apiClient, getApiErrorMessage } from '../services/api';
 import { Property, PropertyStatus } from '../types';
+import { getFullMediaUrl, FALLBACK_PROPERTY_IMAGE } from '../utils';
 
 export default function MyListingsPage() {
   const [properties, setProperties] = useState<Property[]>([]);
@@ -68,7 +69,7 @@ export default function MyListingsPage() {
       fetchProperties();
     } catch (err: any) {
       console.error(err);
-      setError(err.response?.data?.message || `Failed to perform action: ${action}`);
+      setError(getApiErrorMessage(err, `Failed to perform action: ${action}`));
     }
   };
 
@@ -149,12 +150,20 @@ export default function MyListingsPage() {
               key={prop.id} 
               className="glass border border-slate-800/80 rounded-2xl overflow-hidden hover:border-slate-700 transition-all duration-300 flex flex-col group"
             >
-              {/* Card Header (Preview Mock Image) */}
+              {/* Card Header with property thumbnail */}
               <div className="h-44 bg-gradient-to-br from-slate-900 via-indigo-950/20 to-slate-950 relative flex items-center justify-center overflow-hidden border-b border-slate-900">
-                <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:14px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]"></div>
-                <div className="text-center p-4 z-10 transition-transform group-hover:scale-105 duration-300">
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-widest">{prop.propertyType}</span>
-                  <h4 className="text-slate-200 font-bold mt-1 line-clamp-2 px-4">{prop.title}</h4>
+                <img
+                  src={getFullMediaUrl(`/api/v1/media/properties/${prop.id}/thumbnail`)}
+                  alt={prop.title}
+                  className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-300"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = FALLBACK_PROPERTY_IMAGE;
+                  }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent" />
+                <div className="absolute bottom-3 left-4 right-4 z-10">
+                  <span className="text-[10px] font-semibold text-indigo-300 uppercase tracking-widest">{prop.propertyType}</span>
+                  <h4 className="text-white font-bold line-clamp-1">{prop.title}</h4>
                 </div>
                 
                 {/* Floating Status Pill */}
@@ -270,25 +279,14 @@ export default function MyListingsPage() {
 
                   {/* Context State Action */}
                   <div className="flex items-center">
-                    {prop.status === 'DRAFT' && (
+                    {(prop.status === 'DRAFT' || prop.status === 'PENDING_VERIFICATION') && (
                       <button
-                        onClick={() => handleAction(prop.id, 'submit')}
-                        className="px-3 py-1.5 text-xs font-semibold rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 hover:bg-amber-500/20 transition-colors flex items-center gap-1"
+                        onClick={() => handleAction(prop.id, 'publish')}
+                        className="px-3 py-1.5 text-xs font-semibold rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20 transition-colors flex items-center gap-1"
                       >
-                        Submit Verification
+                        <CheckCircle className="w-3.5 h-3.5" />
+                        Publish Now
                       </button>
-                    )}
-
-                    {prop.status === 'PENDING_VERIFICATION' && (
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <button
-                          onClick={() => handleAction(prop.id, 'publish')}
-                          className="px-3 py-1.5 text-xs font-semibold rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-450 hover:bg-emerald-500/20 transition-colors flex items-center gap-1"
-                        >
-                          <CheckCircle className="w-3.5 h-3.5" />
-                          Approve & Publish (Admin)
-                        </button>
-                      </div>
                     )}
 
                     {prop.status === 'ACTIVE' && (

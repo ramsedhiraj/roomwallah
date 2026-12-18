@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { 
   ShieldCheck, ArrowRight, Search, MapPin, Building, 
   IndianRupee, Sparkles, CheckCircle2, ChevronDown, 
-  ShieldAlert, Lock, Home, KeyRound, Award, Users, FileCheck2
+  ShieldAlert, Lock, KeyRound, Award, FileCheck2
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import TrendingHomes from '../components/TrendingHomes';
@@ -183,11 +183,13 @@ export default function LandingPage() {
                   className="w-full pl-8 pr-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 focus:border-indigo-500 text-xs font-medium text-white focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all appearance-none cursor-pointer"
                 >
                   <option value="">All Types</option>
-                  <option value="APARTMENT">Apartment / Flat</option>
-                  <option value="INDEPENDENT_HOUSE">Independent House</option>
-                  <option value="VILLA">Luxury Villa</option>
-                  <option value="STUDIO">Studio Apartment</option>
-                  <option value="PENTHOUSE">Penthouse</option>
+                  <option value="FLAT">Flat</option>
+                  <option value="APARTMENT">Apartment</option>
+                  <option value="ROOM">Room</option>
+                  <option value="HOUSE">Independent House</option>
+                  <option value="VILLA">Villa</option>
+                  <option value="PG">PG / Shared</option>
+                  <option value="HOSTEL">Hostel</option>
                 </select>
                 <Building className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
               </div>

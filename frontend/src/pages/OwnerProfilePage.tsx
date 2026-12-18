@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { apiClient } from '../services/api';
+import { apiClient, getApiErrorMessage } from '../services/api';
+import { getFullMediaUrl } from '../utils';
 
 export default function OwnerProfilePage() {
   const { id } = useParams<{ id: string }>();
@@ -17,7 +18,7 @@ export default function OwnerProfilePage() {
         setOwner(res.data.data);
       } catch (err: any) {
         console.error(err);
-        setError(err.response?.data?.message || 'Failed to load owner profile.');
+        setError(getApiErrorMessage(err, 'Failed to load owner profile.'));
       } finally {
         setLoading(false);
       }
@@ -61,7 +62,7 @@ export default function OwnerProfilePage() {
         {/* Avatar and Name */}
         <div className="space-y-4">
           <img
-            src={owner.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(owner.displayName || 'Owner')}`}
+            src={owner.avatarUrl ? getFullMediaUrl(owner.avatarUrl) : `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(owner.displayName || 'Owner')}`}
             alt={owner.displayName}
             className="w-32 h-32 rounded-full object-cover border-4 border-slate-800 mx-auto shadow-lg"
           />

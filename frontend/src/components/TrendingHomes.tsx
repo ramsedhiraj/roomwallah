@@ -13,11 +13,10 @@ export default function TrendingHomes() {
     async function fetchTrending() {
       try {
         setLoading(true);
-        // Query properties with high trust score or general search to populate trending
+        // Query newest active listings so newly published homes appear immediately
         const res = await searchService.searchProperties({
-          minTrustScore: 75,
           size: 8,
-          sortBy: 'trustScore',
+          sortBy: 'createdAt',
           sortDir: 'desc'
         });
         setProperties(res.results || []);

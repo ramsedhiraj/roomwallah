@@ -55,26 +55,26 @@ public class PropertyPublicationServiceImpl implements PropertyPublicationServic
             .filter(p -> !p.isDeleted())
             .orElseThrow(() -> new ResourceNotFoundException("Property not found with ID: " + propertyId));
 
-        User owner = userRepository.findById(property.getOwnerId())
+        // Ensure owner exists
+        userRepository.findById(property.getOwnerId())
             .orElseThrow(() -> new IllegalStateException("Owner not found for property"));
 
-        // Verification Gates Check
-        if (!owner.isEmailVerified()) {
-            throw new IllegalStateException("Owner email must be verified before listing publication");
+        // Simplified workflow: allow immediate publishing from DRAFT, PENDING_VERIFICATION, or PAUSED without admin/KYC blockers
+        if (property.getStatus() == PropertyStatus.DRAFT) {
+            property.transitionTo(PropertyStatus.PENDING_VERIFICATION);
         }
-        if (!owner.isPhoneVerified()) {
-            throw new IllegalStateException("Owner phone number must be verified before listing publication");
-        }
-        if (!owner.isIdentityVerified()) {
-            throw new IllegalStateException("Owner identity must be verified before listing publication");
+        if (property.getStatus() != PropertyStatus.ACTIVE) {
+            property.transitionTo(PropertyStatus.ACTIVE);
         }
 
-        property.transitionTo(PropertyStatus.ACTIVE);
-        
         Instant now = Instant.now();
-        property.setVerifiedAt(now);
-        property.setPublishedAt(now);
-        
+        if (property.getVerifiedAt() == null) {
+            property.setVerifiedAt(now);
+        }
+        if (property.getPublishedAt() == null) {
+            property.setPublishedAt(now);
+        }
+
         Property saved = propertyRepository.saveAndFlush(property);
 
         eventPublisherPort.publish(PropertyPublishedEvent.builder()

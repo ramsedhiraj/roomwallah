@@ -49,6 +49,11 @@ export const useAuthStore = create<AuthState>()(
     {
       name: 'roomwallah-auth',
       storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        accessToken: state.accessToken,
+        user: state.user,
+        isAuthenticated: state.isAuthenticated,
+      }),
     }
   )
 );

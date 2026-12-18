@@ -12,7 +12,7 @@ spring:
       host: ${REDIS_HOST:redis}
       port: ${REDIS_PORT:6379}
   mail:
-    host: ${SPRING_MAIL_HOST:smtp.gmail.com}
+    host: ${SPRING_MAIL_HOST:}
     port: ${SPRING_MAIL_PORT:587}
     username: ${SPRING_MAIL_USERNAME:}
     password: ${SPRING_MAIL_PASSWORD:}

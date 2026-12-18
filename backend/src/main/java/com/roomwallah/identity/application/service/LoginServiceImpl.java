@@ -53,8 +53,12 @@ public class LoginServiceImpl implements LoginService {
             String os,
             String ipAddress
     ) {
+        String rateLimitKey = (identity != null && !identity.isBlank() && authType != AuthType.GOOGLE)
+                ? identity.trim().toLowerCase()
+                : "oauth:" + (ipAddress != null ? ipAddress : "unknown");
+
         // 1. Rate limiter check
-        if (rateLimiterPort.isBlocked(identity)) {
+        if (rateLimiterPort.isBlocked(rateLimitKey)) {
             throw new IllegalArgumentException("Too many failed login attempts. Please try again later.");
         }
 
@@ -69,7 +73,7 @@ public class LoginServiceImpl implements LoginService {
             userRepository.save(user);
 
             // 3. Reset rate limiter attempts
-            rateLimiterPort.resetAttempts(identity);
+            rateLimiterPort.resetAttempts(rateLimitKey);
 
             // 4. Generate access token
             String accessToken = accessTokenService.generateToken(user);
@@ -120,10 +124,10 @@ public class LoginServiceImpl implements LoginService {
 
         } catch (Exception e) {
             // Record failed attempt in rate limiter
-            rateLimiterPort.recordFailedAttempt(identity);
+            rateLimiterPort.recordFailedAttempt(rateLimitKey);
 
             // Record failed attempt on User aggregate if it is a password mismatch (user exists)
-            if (e instanceof IllegalArgumentException && "Invalid email/phone or password".equals(e.getMessage())) {
+            if (e instanceof IllegalArgumentException && "Invalid email/phone or password".equals(e.getMessage()) && identity != null) {
                 recordFailedLoginAttempt(identity);
             }
 

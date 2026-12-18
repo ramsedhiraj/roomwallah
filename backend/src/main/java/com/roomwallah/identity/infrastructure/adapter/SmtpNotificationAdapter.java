@@ -42,8 +42,8 @@ public class SmtpNotificationAdapter implements NotificationPort, NotificationSe
         boolean isSmtpConfigured = mailSender != null && hasMailHost;
 
         if (isProduction && !isSmtpConfigured) {
-            log.error("Production SMTP host is not configured. Unable to send email to: {}", to);
-            throw new IllegalStateException("Production mail service is unconfigured. Unable to send email.");
+            log.warn("Production SMTP host is not configured. Skipping transactional email to: {} (Subject: {})", to, subject);
+            return;
         }
 
         if (isSmtpConfigured) {

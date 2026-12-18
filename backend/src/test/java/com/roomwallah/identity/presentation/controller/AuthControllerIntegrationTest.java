@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.roomwallah.identity.application.service.IdentityFacade;
 import com.roomwallah.identity.domain.port.AuthType;
 import com.roomwallah.identity.presentation.dto.AuthResponse;
+import com.roomwallah.identity.presentation.dto.GoogleLoginRequest;
 import com.roomwallah.identity.presentation.dto.LoginRequest;
 import com.roomwallah.identity.presentation.dto.RefreshRequest;
 import com.roomwallah.identity.presentation.dto.RegisterRequest;
@@ -130,5 +131,41 @@ class AuthControllerIntegrationTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Token refreshed successfully"))
                 .andExpect(jsonPath("$.data.accessToken").value("new_access_token"));
+    }
+
+    @Test
+    void googleLogin_withValidIdToken_returnsTokens() throws Exception {
+        GoogleLoginRequest request = GoogleLoginRequest.builder()
+                .idToken("valid-google-id-token")
+                .role(UserRole.TENANT)
+                .build();
+
+        AuthResponse mockResponse = AuthResponse.builder()
+                .accessToken("google_access_token")
+                .refreshToken("google_refresh_token")
+                .tokenType("Bearer")
+                .role("TENANT")
+                .email("google.user@example.com")
+                .build();
+
+        when(identityFacade.login(
+                eq("TENANT"),
+                eq("valid-google-id-token"),
+                eq(AuthType.GOOGLE),
+                anyString(),
+                anyString(),
+                anyString(),
+                anyString()
+        )).thenReturn(mockResponse);
+
+        mockMvc.perform(post("/api/v1/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request))
+                        .header("User-Agent", "Mozilla/5.0")
+                        .header("X-Forwarded-For", "127.0.0.1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.accessToken").value("google_access_token"))
+                .andExpect(jsonPath("$.data.email").value("google.user@example.com"));
     }
 }

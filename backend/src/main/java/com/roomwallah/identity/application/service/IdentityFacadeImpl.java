@@ -61,6 +61,9 @@ public class IdentityFacadeImpl implements IdentityFacade {
                 .email(user.getEmail())
                 .phone(user.getPhone())
                 .role(user.getRole())
+                .emailVerified(user.isEmailVerified())
+                .phoneVerified(user.isPhoneVerified())
+                .identityVerified(user.isIdentityVerified())
                 .build();
     }
 

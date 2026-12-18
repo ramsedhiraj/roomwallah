@@ -62,7 +62,7 @@ test.describe('RoomWallah Phase 9 - Payment, Escrow, Webhook & Dispute E2E Tests
     await page.fill('input[placeholder*="name@example.com"]', 'rohan@tenant.com');
     await page.fill('input[placeholder="••••••••"]', 'password123');
     await page.click('button[type="submit"]');
-    await page.waitForURL('/');
+    await page.waitForURL('/dashboard');
   }
 
   // Helper for ADMIN login mocking
@@ -119,7 +119,7 @@ test.describe('RoomWallah Phase 9 - Payment, Escrow, Webhook & Dispute E2E Tests
     await page.fill('input[placeholder*="name@example.com"]', 'admin@roomwallah.com');
     await page.fill('input[placeholder="••••••••"]', 'password123');
     await page.click('button[type="submit"]');
-    await page.waitForURL('/');
+    await page.waitForURL('/dashboard');
   }
 
   test('1. Tenant successfully completes checkout and view status', async ({ page }) => {

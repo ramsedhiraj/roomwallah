@@ -115,15 +115,19 @@ public class MediaUploadServiceImpl implements MediaUploadService {
         media.setModerationStatus(ModerationStatus.PENDING);
         media.setCover(false);
 
-        // Gap-based initial display order
+        // Gap-based initial display order & auto-cover for first image
         List<PropertyMedia> existingMedia = propertyMediaRepository.findByPropertyIdAndDeletedFalseOrderByDisplayOrderAsc(propertyId);
         long nextOrder = existingMedia.isEmpty() ? 1000L : existingMedia.get(existingMedia.size() - 1).getDisplayOrder() + 1000L;
         media.setDisplayOrder(nextOrder);
+        boolean hasCover = existingMedia.stream().anyMatch(PropertyMedia::isCover);
+        if (mediaType == MediaType.IMAGE && !hasCover) {
+            media.setCover(true);
+        }
 
         // Audit information
         media.setRevision(1);
         media.setUploadedAt(Instant.now());
-        media.setStorageProvider("LOCAL");
+        media.setStorageProvider("POSTGRES_BLOB");
 
         // Metadata & checksum
         media.setMetadata(new MediaMetadata(mimeType, (long) content.length, null, null, null));

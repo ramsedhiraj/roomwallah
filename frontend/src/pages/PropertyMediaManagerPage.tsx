@@ -15,7 +15,7 @@ import {
   Copy,
   Check
 } from 'lucide-react';
-import { apiClient, API_URL } from '../services/api';
+import { apiClient, API_URL, getApiErrorMessage } from '../services/api';
 import { Property, PropertyMedia, MediaType } from '../types';
 
 interface UploadQueueItem {
@@ -264,18 +264,16 @@ export default function PropertyMediaManagerPage() {
     return 'bg-emerald-500 shadow-emerald-500/20';
   };
 
-  const handleSubmitForReview = async () => {
-    if (!window.confirm('Are you sure you want to submit this property for review? It will be locked from further edits until reviewed by an admin.')) return;
-    
+  const handlePublishProperty = async () => {
     setActionLoading(true);
     setError(null);
     try {
-      await apiClient.post(`/properties/${id}/submit`);
-      setSuccess('Property submitted for review successfully.');
+      await apiClient.post(`/properties/${id}/publish`);
+      setSuccess('Property published live successfully.');
       fetchPropertyAndMedia();
     } catch (err: any) {
       console.error(err);
-      setError(err.response?.data?.message || 'Failed to submit property for review.');
+      setError(getApiErrorMessage(err, 'Failed to publish property.'));
     } finally {
       setActionLoading(false);
     }
@@ -316,14 +314,14 @@ export default function PropertyMediaManagerPage() {
           </div>
         </div>
 
-        {property && property.status === 'DRAFT' && (
+        {property && (property.status === 'DRAFT' || property.status === 'PENDING_VERIFICATION') && (
           <button
-            onClick={handleSubmitForReview}
+            onClick={handlePublishProperty}
             disabled={actionLoading}
             className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white font-bold shadow-lg shadow-emerald-500/20 hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-50"
           >
             {actionLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
-            Submit for Review
+            Publish Property Now
           </button>
         )}
       </div>

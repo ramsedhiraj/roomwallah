@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -62,7 +63,7 @@ public class SessionRiskEvaluator {
                     .build();
         }
 
-        if (!clientIp.equals(history.getLastIp())) {
+        if (clientIp != null && !Objects.equals(clientIp, history.getLastIp())) {
             score += 0.3;
             triggers.add("IP address changed from " + history.getLastIp() + " to " + clientIp);
         }

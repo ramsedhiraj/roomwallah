@@ -4,6 +4,7 @@ import com.roomwallah.common.dto.ApiResponse;
 import com.roomwallah.identity.application.service.IdentityFacade;
 import com.roomwallah.identity.domain.port.AuthType;
 import com.roomwallah.identity.presentation.dto.AuthResponse;
+import com.roomwallah.identity.presentation.dto.GoogleLoginRequest;
 import com.roomwallah.identity.presentation.dto.LoginRequest;
 import com.roomwallah.identity.presentation.dto.RefreshRequest;
 import com.roomwallah.identity.presentation.dto.RegisterRequest;
@@ -40,17 +41,76 @@ public class AuthController {
 
     @PostMapping("/register")
     @Operation(summary = "Register a new owner or tenant")
-    public ApiResponse<UserProfileResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ApiResponse<UserProfileResponse> register(
+            @Valid @RequestBody RegisterRequest request,
+            HttpServletRequest httpServletRequest
+    ) {
         log.info("Received registration request for email: {}", request.getEmail());
         User user = identityFacade.register(request);
+
+        AuthResponse authResponse = null;
+        if (user.getId() != null && user.isEmailVerified()) {
+            try {
+                String userAgent = httpServletRequest.getHeader("User-Agent");
+                String ipAddress = httpServletRequest.getRemoteAddr();
+                String browser = parseBrowser(userAgent);
+                String os = parseOs(userAgent);
+                authResponse = identityFacade.login(
+                        user.getEmail(),
+                        request.getPassword(),
+                        AuthType.PASSWORD,
+                        browser + " on " + os,
+                        browser,
+                        os,
+                        ipAddress
+                );
+            } catch (Exception e) {
+                log.warn("Auto-login after registration skipped for {}: {}", user.getEmail(), e.getMessage());
+            }
+        }
+
         UserProfileResponse response = UserProfileResponse.builder()
                 .id(user.getId())
                 .fullName(user.getFullName())
                 .email(user.getEmail())
                 .phone(user.getPhone())
                 .role(user.getRole())
+                .emailVerified(user.isEmailVerified())
+                .phoneVerified(user.isPhoneVerified())
+                .identityVerified(user.isIdentityVerified())
+                .accessToken(authResponse != null ? authResponse.getAccessToken() : null)
+                .refreshToken(authResponse != null ? authResponse.getRefreshToken() : null)
+                .tokenType(authResponse != null ? authResponse.getTokenType() : null)
                 .build();
         return ApiResponse.success(response, "User registered successfully");
+    }
+
+    @PostMapping("/google")
+    @Operation(summary = "Authenticate or register using Google OAuth 2.0 / OIDC ID token")
+    public ApiResponse<AuthResponse> googleLogin(
+            @Valid @RequestBody GoogleLoginRequest request,
+            HttpServletRequest httpServletRequest
+    ) {
+        log.info("Received Google OAuth login request");
+
+        String userAgent = httpServletRequest.getHeader("User-Agent");
+        String ipAddress = httpServletRequest.getRemoteAddr();
+        String browser = parseBrowser(userAgent);
+        String os = parseOs(userAgent);
+        String deviceName = browser + " on " + os;
+
+        String roleHint = request.getRole() != null ? request.getRole().name() : null;
+        AuthResponse authResponse = identityFacade.login(
+                roleHint,
+                request.getIdToken(),
+                AuthType.GOOGLE,
+                deviceName,
+                browser,
+                os,
+                ipAddress
+        );
+
+        return ApiResponse.success(authResponse, "Google authentication successful");
     }
 
     @PostMapping("/login")
@@ -90,9 +150,11 @@ public class AuthController {
 
     @PostMapping("/logout")
     @Operation(summary = "Revoke user session and logout")
-    public ApiResponse<Void> logout(@Valid @RequestBody RefreshRequest request) {
+    public ApiResponse<Void> logout(@RequestBody(required = false) RefreshRequest request) {
         log.info("Received logout request");
-        identityFacade.logout(request.getRefreshToken());
+        if (request != null && request.getRefreshToken() != null && !request.getRefreshToken().isBlank()) {
+            identityFacade.logout(request.getRefreshToken());
+        }
         return ApiResponse.success("Logged out successfully");
     }
 

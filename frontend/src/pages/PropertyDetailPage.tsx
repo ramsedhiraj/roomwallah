@@ -21,9 +21,12 @@ import {
   Mail,
   MessageSquare,
   X,
-  Loader2
+  Loader2,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
-import { apiClient } from '../services/api';
+import { apiClient, getApiErrorMessage } from '../services/api';
+import { useAuthStore } from '../store/authStore';
 import { Property, PropertyMedia } from '../types';
 import SimilarListings from '../components/SimilarListings';
 import RecommendedForYou from '../components/RecommendedForYou';
@@ -32,7 +35,9 @@ import { getFullMediaUrl, formatIndianPrice, FALLBACK_PROPERTY_IMAGE } from '../
 
 export default function PropertyDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { isAuthenticated } = useAuthStore();
   const [property, setProperty] = useState<Property | null>(null);
+  const [ownerInfo, setOwnerInfo] = useState<any>(null);
   const [mediaList, setMediaList] = useState<PropertyMedia[]>([]);
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -58,10 +63,18 @@ export default function PropertyDetailPage() {
           apiClient.get(`/properties/${id}`),
           apiClient.get(`/media/properties/${id}`).catch(() => ({ data: { data: [] } }))
         ]);
-        setProperty(propRes.data.data);
+        const fetchedProp: Property = propRes.data.data;
+        setProperty(fetchedProp);
         const images = (mediaRes.data?.data || []).filter((m: PropertyMedia) => m.mediaType === 'IMAGE');
         setMediaList(images);
+        setActiveMediaIndex(0);
         setError(null);
+
+        if (fetchedProp?.ownerId) {
+          apiClient.get(`/owners/${fetchedProp.ownerId}/public-profile`)
+            .then((ownerRes) => setOwnerInfo(ownerRes.data?.data || null))
+            .catch(() => setOwnerInfo(null));
+        }
         
         // Fire-and-forget view count increment
         apiClient.post(`/properties/${id}/view`).catch(err => {
@@ -69,7 +82,7 @@ export default function PropertyDetailPage() {
         });
       } catch (err: any) {
         console.error(err);
-        setError(err.response?.data?.message || 'Failed to fetch property details');
+        setError(getApiErrorMessage(err, 'Failed to fetch property details'));
       } finally {
         setLoading(false);
       }
@@ -95,6 +108,11 @@ export default function PropertyDetailPage() {
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!property) return;
+
+    if (!isAuthenticated) {
+      setContactError('Please sign in first to send an inquiry to the property owner.');
+      return;
+    }
     
     setContactLoading(true);
     setContactError(null);
@@ -112,10 +130,10 @@ export default function PropertyDetailPage() {
       setTimeout(() => {
         setIsContactModalOpen(false);
         setContactSuccess(null);
-      }, 3000);
+      }, 2500);
     } catch (err: any) {
       console.error(err);
-      setContactError(err.response?.data?.message || 'Failed to send inquiry. Please try again.');
+      setContactError(getApiErrorMessage(err, 'Failed to send inquiry. Please try again.'));
     } finally {
       setContactLoading(false);
     }
@@ -163,7 +181,7 @@ export default function PropertyDetailPage() {
             src={
               mediaList.length > 0
                 ? getFullMediaUrl(mediaList[activeMediaIndex]?.url || mediaList[0].url)
-                : getFullMediaUrl(`/properties/${property.id}/thumbnail`)
+                : getFullMediaUrl(`/api/v1/media/properties/${property.id}/thumbnail`)
             }
             alt={property.title}
             className="w-full h-full object-cover transition-all duration-500"
@@ -172,9 +190,27 @@ export default function PropertyDetailPage() {
             }}
           />
           {mediaList.length > 1 && (
-            <div className="absolute bottom-4 right-4 bg-slate-900/80 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 text-xs font-semibold text-slate-200">
-              {activeMediaIndex + 1} / {mediaList.length} Photos
-            </div>
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveMediaIndex((prev) => (prev - 1 + mediaList.length) % mediaList.length)}
+                className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-slate-900/80 border border-white/10 text-white hover:bg-slate-800 transition-colors"
+                aria-label="Previous photo"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveMediaIndex((prev) => (prev + 1) % mediaList.length)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-slate-900/80 border border-white/10 text-white hover:bg-slate-800 transition-colors"
+                aria-label="Next photo"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+              <div className="absolute bottom-4 right-4 bg-slate-900/80 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 text-xs font-semibold text-slate-200">
+                {activeMediaIndex + 1} / {mediaList.length} Photos
+              </div>
+            </>
           )}
         </div>
 
@@ -245,6 +281,7 @@ export default function PropertyDetailPage() {
                 <MapPin className="w-4 h-4 text-rose-500 shrink-0" />
                 <span>
                   {property.address.line1 ? `${property.address.line1}, ` : ''}
+                  {property.address.line2 ? `${property.address.line2}, ` : ''}
                   {property.address.city}, {property.address.state}, {property.address.zipCode}
                 </span>
               </div>
@@ -484,13 +521,24 @@ export default function PropertyDetailPage() {
 
           {/* Owner Details Card */}
           <div className="glass border border-slate-800/80 rounded-3xl p-6 md:p-8 space-y-5 text-center">
-            <div className="w-16 h-16 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-primary mx-auto">
-              <UserIcon className="w-7 h-7" />
-            </div>
+            {ownerInfo?.avatarUrl ? (
+              <img
+                src={getFullMediaUrl(ownerInfo.avatarUrl)}
+                alt={ownerInfo.displayName || 'Property Owner'}
+                className="w-16 h-16 rounded-full object-cover border-2 border-indigo-500/30 mx-auto"
+              />
+            ) : (
+              <div className="w-16 h-16 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-primary mx-auto font-bold text-xl">
+                {ownerInfo?.displayName ? ownerInfo.displayName.charAt(0).toUpperCase() : <UserIcon className="w-7 h-7" />}
+              </div>
+            )}
             
             <div>
-              <h3 className="font-bold text-slate-200">Property Owner</h3>
-              <p className="text-xs text-slate-400 mt-1">Verified Owner on RoomWallah</p>
+              <h3 className="font-bold text-slate-200">{ownerInfo?.displayName || 'Property Owner'}</h3>
+              <p className="text-xs text-slate-400 mt-1">
+                {ownerInfo?.verifiedOwner ? 'Verified Owner on RoomWallah' : 'Direct Owner on RoomWallah'}
+                {ownerInfo?.listingsCount !== undefined ? ` • ${ownerInfo.listingsCount} Active Listing(s)` : ''}
+              </p>
             </div>
 
             <Link 

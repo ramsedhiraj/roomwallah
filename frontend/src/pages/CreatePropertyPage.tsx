@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Building2, 
@@ -10,9 +10,12 @@ import {
   ArrowLeft,
   CheckCircle,
   AlertCircle,
-  Check
+  Check,
+  ImagePlus,
+  Trash2,
+  Star
 } from 'lucide-react';
-import { apiClient } from '../services/api';
+import { apiClient, getApiErrorMessage } from '../services/api';
 import { PropertyType, ListingPurpose, FurnishingStatus, AreaUnit, PropertyVisibility } from '../types';
 
 interface FormState {
@@ -106,13 +109,81 @@ const defaultAmenitiesList = [
   { key: 'AC', label: 'Air Conditioning' }
 ];
 
+interface SelectedImageItem {
+  id: string;
+  file: File;
+  previewUrl: string;
+  isCover: boolean;
+}
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
+
 export default function CreatePropertyPage() {
   const [formData, setFormData] = useState<FormState>(initialFormState);
+  const [selectedImages, setSelectedImages] = useState<SelectedImageItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [createdPropertyId, setCreatedPropertyId] = useState<string | null>(null);
   const [autosaveMsg, setAutosaveMsg] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+
+  // Cleanup object URLs on unmount
+  useEffect(() => {
+    return () => {
+      selectedImages.forEach((img) => URL.revokeObjectURL(img.previewUrl));
+    };
+  }, []);
+
+  const handleImageFilesSelected = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setError(null);
+    const additions: SelectedImageItem[] = [];
+    for (const file of Array.from(files)) {
+      if (!ALLOWED_IMAGE_TYPES.includes(file.type.toLowerCase())) {
+        setError(`Unsupported file type for "${file.name}". Please upload JPEG, PNG, WEBP, or GIF images.`);
+        continue;
+      }
+      if (file.size > MAX_IMAGE_SIZE_BYTES) {
+        setError(`"${file.name}" exceeds the 10MB size limit.`);
+        continue;
+      }
+      if (selectedImages.length + additions.length >= 20) {
+        setError('Maximum 20 images allowed per property.');
+        break;
+      }
+      additions.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        isCover: selectedImages.length === 0 && additions.length === 0,
+      });
+    }
+    if (additions.length > 0) {
+      setSelectedImages((prev) => [...prev, ...additions]);
+    }
+  };
+
+  const handleRemoveImage = (imageId: string) => {
+    setSelectedImages((prev) => {
+      const target = prev.find((i) => i.id === imageId);
+      if (target) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      const next = prev.filter((i) => i.id !== imageId);
+      if (next.length > 0 && !next.some((i) => i.isCover)) {
+        next[0] = { ...next[0], isCover: true };
+      }
+      return next;
+    });
+  };
+
+  const handleSetCoverPreview = (imageId: string) => {
+    setSelectedImages((prev) => prev.map((img) => ({ ...img, isCover: img.id === imageId })));
+  };
 
   // Load draft from localStorage on mount
   useEffect(() => {
@@ -174,15 +245,29 @@ export default function CreatePropertyPage() {
     setLoading(true);
     setError(null);
 
-    // Format request payload to match backend DTO
+    const parsedPrice = parseFloat(formData.priceAmount);
+    const parsedArea = parseFloat(formData.areaValue);
+    if (isNaN(parsedPrice) || parsedPrice <= 0) {
+      setError('Please enter a valid price greater than 0.');
+      setLoading(false);
+      return;
+    }
+    if (isNaN(parsedArea) || parsedArea <= 0) {
+      setError('Please enter a valid property area greater than 0.');
+      setLoading(false);
+      return;
+    }
+
+    // Format request payload to match backend DTO (publish immediately without admin approval)
     const payload = {
-      title: formData.title,
-      description: formData.description || null,
+      title: formData.title.trim(),
+      description: formData.description?.trim() || null,
       propertyType: formData.propertyType,
       listingPurpose: formData.listingPurpose,
       visibility: formData.visibility,
+      publishImmediately: true,
       price: {
-        amount: parseFloat(formData.priceAmount),
+        amount: parsedPrice,
         currency: formData.priceCurrency
       },
       securityDeposit: formData.securityDepositAmount ? {
@@ -195,29 +280,29 @@ export default function CreatePropertyPage() {
       } : null,
       negotiable: formData.negotiable,
       address: {
-        line1: formData.addressLine1 || null,
-        line2: formData.addressLine2 || null,
-        city: formData.city,
-        state: formData.state,
-        country: formData.country,
-        zipCode: formData.zipCode
+        line1: formData.addressLine1.trim(),
+        line2: formData.addressLine2?.trim() || null,
+        city: formData.city.trim(),
+        state: formData.state.trim(),
+        country: formData.country.trim() || 'India',
+        zipCode: formData.zipCode.trim()
       },
       geoLocation: (formData.latitude && formData.longitude) ? {
         latitude: parseFloat(formData.latitude),
         longitude: parseFloat(formData.longitude)
       } : null,
       area: {
-        value: parseFloat(formData.areaValue),
+        value: parsedArea,
         unit: formData.areaUnit
       },
-      bedrooms: formData.bedrooms ? parseInt(formData.bedrooms) : null,
-      bathrooms: formData.bathrooms ? parseInt(formData.bathrooms) : null,
+      bedrooms: formData.bedrooms ? parseInt(formData.bedrooms, 10) : null,
+      bathrooms: formData.bathrooms ? parseInt(formData.bathrooms, 10) : null,
       parkingCount: formData.parkingCount,
       parkingType: formData.parkingType || null,
       furnishingStatus: formData.furnishingStatus || null,
-      constructionYear: formData.constructionYear ? parseInt(formData.constructionYear) : null,
-      floorNumber: formData.floorNumber ? parseInt(formData.floorNumber) : null,
-      totalFloors: formData.totalFloors ? parseInt(formData.totalFloors) : null,
+      constructionYear: formData.constructionYear ? parseInt(formData.constructionYear, 10) : null,
+      floorNumber: formData.floorNumber ? parseInt(formData.floorNumber, 10) : null,
+      totalFloors: formData.totalFloors ? parseInt(formData.totalFloors, 10) : null,
       facingDirection: formData.facingDirection || null,
       possessionStatus: formData.possessionStatus || null,
       petFriendly: formData.petFriendly,
@@ -227,16 +312,48 @@ export default function CreatePropertyPage() {
     };
 
     try {
-      await apiClient.post('/properties', payload);
+      setUploadStatus('Publishing property listing...');
+      const createRes = await apiClient.post('/properties', payload);
+      const createdId: string = createRes.data?.data?.id;
+      setCreatedPropertyId(createdId);
+
+      // Upload selected images if any
+      if (createdId && selectedImages.length > 0) {
+        let failedCount = 0;
+        for (let idx = 0; idx < selectedImages.length; idx++) {
+          const item = selectedImages[idx];
+          setUploadStatus(`Uploading image ${idx + 1} of ${selectedImages.length}...`);
+          try {
+            const fd = new FormData();
+            fd.append('file', item.file);
+            fd.append('mediaType', 'IMAGE');
+            const uploadRes = await apiClient.post(`/media/properties/${createdId}`, fd, {
+              headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            const uploadedMediaId = uploadRes.data?.data?.id;
+            if (item.isCover && uploadedMediaId && idx > 0) {
+              await apiClient.patch(`/media/${uploadedMediaId}/cover`).catch(() => {});
+            }
+          } catch (uploadErr) {
+            console.error(`Failed to upload image ${item.file.name}:`, uploadErr);
+            failedCount++;
+          }
+        }
+        if (failedCount > 0) {
+          setError(`Property published, but ${failedCount} image(s) could not be uploaded. You can retry from Manage Photos.`);
+        }
+      }
+
       setSuccess(true);
       localStorage.removeItem('rw-property-create-draft'); // Clear autosave draft on success
       setTimeout(() => {
-        navigate('/listings');
-      }, 2000);
+        navigate(createdId ? `/properties/${createdId}` : '/dashboard');
+      }, 1500);
     } catch (err: any) {
       console.error(err);
-      setError(err.response?.data?.message || 'Validation failed. Please check your fields.');
+      setError(getApiErrorMessage(err, 'Validation failed. Please check your fields.'));
     } finally {
+      setUploadStatus(null);
       setLoading(false);
     }
   };
@@ -273,10 +390,10 @@ export default function CreatePropertyPage() {
         <div className="flex justify-between items-start border-b border-slate-900 pb-6 mb-8">
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-indigo-200 bg-clip-text text-transparent">
-              List Your Property
+              List &amp; Publish Your Property
             </h1>
             <p className="text-slate-400 text-sm mt-1">
-              Provide property descriptions, prices, location, and metadata. Saved instantly to drafts.
+              Enter your property details, upload photos, and publish directly. Your listing goes live immediately.
             </p>
           </div>
 
@@ -290,10 +407,19 @@ export default function CreatePropertyPage() {
         </div>
 
         {success ? (
-          <div className="text-center py-12">
-            <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto mb-4 animate-bounce" />
-            <h2 className="text-2xl font-bold text-slate-200">Listing Draft Created!</h2>
-            <p className="text-slate-400 mt-2">Redirecting to your listings dashboard...</p>
+          <div className="text-center py-12 space-y-4">
+            <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto animate-bounce" />
+            <h2 className="text-2xl font-bold text-slate-200">Property Published Live!</h2>
+            <p className="text-slate-400">Your property is now publicly visible and searchable.</p>
+            {createdPropertyId && (
+              <button
+                type="button"
+                onClick={() => navigate(`/properties/${createdPropertyId}`)}
+                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold"
+              >
+                View Published Property
+              </button>
+            )}
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-8">
@@ -476,25 +602,27 @@ export default function CreatePropertyPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Address Line 1</label>
+                  <label className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Complete Address *</label>
                   <input
                     type="text"
                     name="addressLine1"
                     value={formData.addressLine1}
                     onChange={handleChange}
-                    placeholder="Street Address, Block Number"
+                    required
+                    placeholder="House/Flat No., Building, Street"
                     className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-slate-200 text-sm transition-all"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Address Line 2</label>
+                  <label className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Locality / Neighbourhood *</label>
                   <input
                     type="text"
                     name="addressLine2"
                     value={formData.addressLine2}
                     onChange={handleChange}
-                    placeholder="Apartment name, Suite, Phase"
+                    required
+                    placeholder="e.g. Baner, Bandra West, Koramangala"
                     className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-slate-200 text-sm transition-all"
                   />
                 </div>
@@ -628,7 +756,7 @@ export default function CreatePropertyPage() {
                     value={formData.bedrooms}
                     onChange={handleChange}
                     placeholder="e.g. 2"
-                    min="0"
+                    min="1"
                     className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-slate-200 text-sm transition-all"
                   />
                 </div>
@@ -641,7 +769,7 @@ export default function CreatePropertyPage() {
                     value={formData.bathrooms}
                     onChange={handleChange}
                     placeholder="e.g. 2"
-                    min="0"
+                    min="1"
                     className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-slate-200 text-sm transition-all"
                   />
                 </div>
@@ -814,11 +942,91 @@ export default function CreatePropertyPage() {
               </div>
             </div>
 
+            {/* Section 7: Property Photos & Preview */}
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-indigo-400 flex items-center gap-2 border-b border-slate-900 pb-2">
+                <ImagePlus className="w-5 h-5" />
+                <span>Property Photos (Preview Before Publishing)</span>
+              </h2>
+
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleImageFilesSelected(e.dataTransfer.files);
+                }}
+                className="border-2 border-dashed border-slate-800 hover:border-indigo-500/60 rounded-2xl p-6 text-center cursor-pointer transition-all bg-slate-950/40 hover:bg-indigo-500/[0.03]"
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    handleImageFilesSelected(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+                <ImagePlus className="w-8 h-8 text-indigo-400 mx-auto mb-2" />
+                <p className="text-sm font-semibold text-slate-200">
+                  Click or drag &amp; drop multiple property photos
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  JPEG, PNG, WEBP, GIF up to 10MB each (max 20 photos)
+                </p>
+              </div>
+
+              {selectedImages.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                  {selectedImages.map((img) => (
+                    <div
+                      key={img.id}
+                      className="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-800 group"
+                    >
+                      <img
+                        src={img.previewUrl}
+                        alt={img.file.name}
+                        className="w-full h-32 object-cover"
+                      />
+                      {img.isCover && (
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-bold uppercase flex items-center gap-1">
+                          <Star className="w-3 h-3 fill-current" /> Cover
+                        </span>
+                      )}
+                      <div className="p-2 flex items-center justify-between gap-1 bg-slate-950/90 border-t border-slate-900">
+                        {!img.isCover ? (
+                          <button
+                            type="button"
+                            onClick={() => handleSetCoverPreview(img.id)}
+                            className="text-[10px] font-semibold text-amber-400 hover:underline"
+                          >
+                            Set Cover
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 truncate">{img.file.name}</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveImage(img.id)}
+                          className="p-1 text-slate-400 hover:text-rose-400"
+                          title="Remove image"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Actions Footer */}
             <div className="pt-6 border-t border-slate-900 flex justify-end items-center gap-4">
               <button
                 type="button"
-                onClick={() => navigate('/listings')}
+                onClick={() => navigate('/dashboard')}
                 className="px-5 py-3 rounded-xl border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition-all text-sm font-semibold"
               >
                 Cancel
@@ -834,7 +1042,7 @@ export default function CreatePropertyPage() {
                 ) : (
                   <Save className="w-4 h-4" />
                 )}
-                <span>Save Property Draft</span>
+                <span>{uploadStatus || 'Publish Property Now'}</span>
               </button>
             </div>
           </form>

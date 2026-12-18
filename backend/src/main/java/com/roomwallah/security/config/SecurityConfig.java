@@ -40,10 +40,14 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
+                    "/actuator/health",
+                    "/actuator/info",
                     "/api/v1/health",
                     "/api/v1/auth/register",
                     "/api/v1/auth/login",
+                    "/api/v1/auth/google",
                     "/api/v1/auth/refresh",
+                    "/api/v1/auth/logout",
                     "/api/v1/auth/session-risk",
                     "/api/v1/auth/forgot-password",
                     "/api/v1/auth/reset-password",
@@ -64,7 +68,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/admin/payments/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/admin/trust/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/admin/search/**").hasRole("ADMIN")
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/properties/*/publish").hasRole("ADMIN")
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/properties/*/publish").authenticated()
                 .requestMatchers("/api/v1/admin/bookings/**").hasAnyRole("ADMIN", "OWNER")
                 .requestMatchers("/api/v1/admin/leads/**").hasAnyRole("ADMIN", "OWNER")
                 .requestMatchers("/api/v1/admin/calendar/**").hasAnyRole("ADMIN", "OWNER")

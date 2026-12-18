@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class DefaultBrokerPolicyAdapter implements BrokerPolicyPort {
 
-    @Value("${roomwallah.property.default-listing-limit:3}")
+    @Value("${roomwallah.property.default-listing-limit:100}")
     private int defaultListingLimit;
 
     @Override

@@ -8,6 +8,7 @@ import com.roomwallah.user.entity.User;
 import com.roomwallah.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -23,6 +24,9 @@ public class PasswordAuthenticationProviderStrategy implements AuthenticationPro
     private final PasswordEncoderPort passwordEncoderPort;
     private final Clock clock;
 
+    @Value("${roomwallah.auth.require-email-verification:false}")
+    private boolean requireEmailVerification = true;
+
     @Override
     public boolean supports(AuthType type) {
         return AuthType.PASSWORD == type;
@@ -30,10 +34,17 @@ public class PasswordAuthenticationProviderStrategy implements AuthenticationPro
 
     @Override
     public User authenticate(String identity, String credentials) {
-        // Find user by email first, then by phone
-        Optional<User> userOpt = userRepository.findByEmail(identity);
+        if (identity == null || identity.isBlank() || credentials == null || credentials.isBlank()) {
+            throw new IllegalArgumentException("Invalid email/phone or password");
+        }
+        String trimmedIdentity = identity.trim();
+        // Find user by email first (case-insensitive), then by phone
+        Optional<User> userOpt = userRepository.findByEmail(trimmedIdentity.toLowerCase());
         if (userOpt.isEmpty()) {
-            userOpt = userRepository.findByPhone(identity);
+            userOpt = userRepository.findByEmail(trimmedIdentity);
+        }
+        if (userOpt.isEmpty()) {
+            userOpt = userRepository.findByPhone(trimmedIdentity);
         }
 
         // Return generic error if not found, soft deleted, or password mismatch
@@ -65,12 +76,12 @@ public class PasswordAuthenticationProviderStrategy implements AuthenticationPro
             throw new IllegalArgumentException("Account is suspended");
         }
 
-        if (!passwordEncoderPort.matches(credentials, user.getPasswordHash())) {
+        if (user.getPasswordHash() == null || !passwordEncoderPort.matches(credentials, user.getPasswordHash())) {
             log.warn("Login failure - password mismatch for user [{}].", identity);
             throw new IllegalArgumentException("Invalid email/phone or password");
         }
 
-        if (!user.isEmailVerified()) {
+        if (requireEmailVerification && !user.isEmailVerified()) {
             log.warn("Login failure - email [{}] is not verified.", identity);
             throw new IllegalArgumentException("Please verify your email address before logging in.");
         }

@@ -9,6 +9,7 @@ const LoginPage = lazy(() => import('../pages/LoginPage'));
 const RegisterPage = lazy(() => import('../pages/RegisterPage'));
 const VerifyEmailPage = lazy(() => import('../pages/VerifyEmailPage'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage'));
+const DashboardPage = lazy(() => import('../pages/DashboardPage'));
 const ChangePasswordPage = lazy(() => import('../pages/ChangePasswordPage'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage'));
 const OwnerProfilePage = lazy(() => import('../pages/OwnerProfilePage'));
@@ -104,6 +105,7 @@ export default function AppRoutes() {
           
           {/* Protected Routes */}
           <Route element={<ProtectedRoute />}>
+            <Route path="dashboard" element={<DashboardPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="wishlist" element={<WishlistPage />} />
             <Route path="chat" element={<ChatPage />} />

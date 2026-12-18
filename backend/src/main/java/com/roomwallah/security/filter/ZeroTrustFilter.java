@@ -27,7 +27,7 @@ public class ZeroTrustFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
 
         String path = request.getRequestURI();
-        if (path.startsWith("/swagger-ui") || path.startsWith("/v3/api-docs") || path.startsWith("/api/v1/health")) {
+        if (path.startsWith("/swagger-ui") || path.startsWith("/v3/api-docs") || path.startsWith("/api/v1/health") || path.startsWith("/actuator")) {
             filterChain.doFilter(request, response);
             return;
         }

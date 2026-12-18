@@ -5,6 +5,7 @@ import com.roomwallah.property.domain.entity.Property;
 import com.roomwallah.property.domain.entity.PropertyStatus;
 import com.roomwallah.property.domain.entity.PropertyVisibility;
 import com.roomwallah.property.domain.event.PropertyCreatedEvent;
+import com.roomwallah.property.domain.event.PropertyPublishedEvent;
 import com.roomwallah.property.domain.port.BrokerPolicyPort;
 import com.roomwallah.property.domain.repository.PropertyRepository;
 import com.roomwallah.property.domain.valueobject.Address;
@@ -44,7 +45,13 @@ public class PropertyCreationServiceImpl implements PropertyCreationService {
         property.setDescription(request.getDescription());
         property.setPropertyType(request.getPropertyType());
         property.setListingPurpose(request.getListingPurpose());
-        property.setStatus(PropertyStatus.DRAFT);
+        boolean publishNow = !Boolean.FALSE.equals(request.getPublishImmediately());
+        Instant now = Instant.now();
+        property.setStatus(publishNow ? PropertyStatus.ACTIVE : PropertyStatus.DRAFT);
+        if (publishNow) {
+            property.setPublishedAt(now);
+            property.setVerifiedAt(now);
+        }
         
         property.setVisibility(request.getVisibility() != null ? request.getVisibility() : PropertyVisibility.PUBLIC);
         
@@ -120,6 +127,15 @@ public class PropertyCreationServiceImpl implements PropertyCreationService {
             .ownerId(saved.getOwnerId())
             .createdAt(saved.getCreatedAt())
             .build());
+
+        if (saved.getStatus() == PropertyStatus.ACTIVE) {
+            eventPublisherPort.publish(PropertyPublishedEvent.builder()
+                .propertyId(saved.getId())
+                .listingRef(saved.getListingRef())
+                .ownerId(saved.getOwnerId())
+                .publishedAt(saved.getPublishedAt() != null ? saved.getPublishedAt() : now)
+                .build());
+        }
 
         return saved;
     }

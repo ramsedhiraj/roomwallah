@@ -62,7 +62,7 @@ test.describe('RoomWallah Phase 8 - Booking, Scheduling & CRM E2E Tests', () => 
     await page.fill('input[placeholder*="name@example.com"]', 'rohan@tenant.com');
     await page.fill('input[placeholder="••••••••"]', 'password123');
     await page.click('button[type="submit"]');
-    await page.waitForURL('/');
+    await page.waitForURL('/dashboard');
   }
 
   // Helper for OWNER login mocking
@@ -119,7 +119,7 @@ test.describe('RoomWallah Phase 8 - Booking, Scheduling & CRM E2E Tests', () => 
     await page.fill('input[placeholder*="name@example.com"]', 'owner@roomwallah.com');
     await page.fill('input[placeholder="••••••••"]', 'password123');
     await page.click('button[type="submit"]');
-    await page.waitForURL('/');
+    await page.waitForURL('/dashboard');
   }
 
   test('1. Tenant schedules a physical property visit', async ({ page }) => {

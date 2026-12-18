@@ -1,11 +1,12 @@
 import { useForm } from 'react-hook-form';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as zod from 'zod';
 import { Mail, Lock, ShieldAlert, Sparkles, Loader2 } from 'lucide-react';
-import { apiClient } from '../services/api';
+import { apiClient, getApiErrorMessage } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { useState } from 'react';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 
 // Log helper defined before components to prevent TDZ ReferenceError
 const log = {
@@ -21,6 +22,8 @@ type LoginFormInputs = zod.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectPath = (location.state as any)?.from?.pathname || '/dashboard';
   const { setToken, setUser, setAuthenticated } = useAuthStore();
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -76,15 +79,11 @@ export default function LoginPage() {
       logInSuccess();
     } catch (err: any) {
       log.error('Login request failed', err);
-      if (!err.response) {
-        setError('Unable to connect to the server. Please try again.');
-      } else {
-        const msg = err.response?.data?.message || 'Invalid email or password.';
-        setError(msg);
-        if (msg.toLowerCase().includes('verify your email')) {
-          setIsUnverified(true);
-          setUnverifiedEmail(data.identity);
-        }
+      const msg = getApiErrorMessage(err, 'Invalid email or password.');
+      setError(msg);
+      if (msg.toLowerCase().includes('verify your email')) {
+        setIsUnverified(true);
+        setUnverifiedEmail(data.identity);
       }
     } finally {
       setIsLoading(false);
@@ -144,7 +143,7 @@ export default function LoginPage() {
   };
 
   const logInSuccess = () => {
-    navigate('/', { replace: true });
+    navigate(redirectPath, { replace: true });
   };
 
   const resetForgotPasswordState = () => {
@@ -425,6 +424,17 @@ export default function LoginPage() {
                 )}
               </button>
             </form>
+
+            <div className="my-6 flex items-center gap-3">
+              <div className="h-px flex-1 bg-slate-800" />
+              <span className="text-xs text-slate-500 uppercase tracking-wider">or</span>
+              <div className="h-px flex-1 bg-slate-800" />
+            </div>
+
+            <GoogleSignInButton
+              redirectTo={redirectPath}
+              onError={(msg) => setError(msg || null)}
+            />
 
             <p className="mt-8 text-center text-sm text-slate-400">
               Don't have an account?{" "}

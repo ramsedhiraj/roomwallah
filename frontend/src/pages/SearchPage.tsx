@@ -3,49 +3,82 @@ import { useSearchParams } from 'react-router-dom';
 import { Search, SlidersHorizontal, Bookmark, Sparkles, AlertTriangle, ShieldCheck, RefreshCw } from 'lucide-react';
 import { searchService } from '../services/searchService';
 import type { PropertyCard, SearchParams, TrendingQueryItem } from '../services/searchService';
+import { getApiErrorMessage } from '../services/api';
 import PropertyResultsGrid from '../components/PropertyResultsGrid';
 import RecommendationCarousel from '../components/RecommendationCarousel';
 import SavedSearchDrawer from '../components/SavedSearchDrawer';
 
-const CITIES = ['Mumbai', 'Delhi', 'Bangalore', 'Pune', 'Hyderabad', 'Chennai'];
+const CITIES = ['Mumbai', 'Delhi', 'Delhi NCR', 'Bangalore', 'Bengaluru', 'Pune', 'Hyderabad', 'Chennai'];
 const PROPERTY_TYPES = [
+  { value: 'FLAT', label: 'Flat' },
+  { value: 'ROOM', label: 'Room' },
   { value: 'APARTMENT', label: 'Apartment' },
-  { value: 'INDEPENDENT_HOUSE', label: 'House' },
+  { value: 'HOUSE', label: 'House' },
   { value: 'VILLA', label: 'Villa' },
-  { value: 'PENTHOUSE', label: 'Penthouse' }
+  { value: 'PG', label: 'PG' },
+];
+const AMENITY_OPTIONS = [
+  { key: 'LIFT', label: 'Lift' },
+  { key: 'BALCONY', label: 'Balcony' },
+  { key: 'GYM', label: 'Gym' },
+  { key: 'POWER_BACKUP', label: 'Power Backup' },
+  { key: 'SECURITY', label: '24/7 Security' },
+  { key: 'WIFI', label: 'Wi-Fi' },
+  { key: 'AC', label: 'AC' },
+  { key: 'SWIMMING_POOL', label: 'Pool' },
 ];
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Search query states
-  const [q, setQ] = useState('');
-  const [city, setCity] = useState('Mumbai');
-  const [locality, setLocality] = useState('');
-  const [propertyType, setPropertyType] = useState('');
-  const [listingPurpose, setListingPurpose] = useState('RENT');
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [bedrooms, setBedrooms] = useState('');
-  const [bathrooms, setBathrooms] = useState('');
-  const [petFriendly, setPetFriendly] = useState(false);
-  const [ownerVerified, setOwnerVerified] = useState(false);
+  // Search query states initialized directly from URL search params to prevent duplicate initial API calls
+  const [q, setQ] = useState(() => searchParams.get('q') || '');
+  const [city, setCity] = useState(() => searchParams.get('city') || '');
+  const [locality, setLocality] = useState(() => searchParams.get('locality') || '');
+  const [propertyType, setPropertyType] = useState(() => searchParams.get('propertyType') || '');
+  const [listingPurpose, setListingPurpose] = useState(
+    () => searchParams.get('listingPurpose') || searchParams.get('purpose') || ''
+  );
+  const [minPrice, setMinPrice] = useState(() => searchParams.get('minPrice') || '');
+  const [maxPrice, setMaxPrice] = useState(() => searchParams.get('maxPrice') || '');
+  const [bedrooms, setBedrooms] = useState(() => searchParams.get('bedrooms') || '');
+  const [bathrooms, setBathrooms] = useState(() => searchParams.get('bathrooms') || '');
+  const [petFriendly, setPetFriendly] = useState(() => searchParams.get('petFriendly') === 'true');
+  const [ownerVerified, setOwnerVerified] = useState(() => searchParams.get('ownerVerified') === 'true');
 
   // Advanced filters
-  const [furnishingStatus, setFurnishingStatus] = useState('');
-  const [parkingCount, setParkingCount] = useState('');
-  const [facingDirection, setFacingDirection] = useState('');
-  const [availabilityDate, setAvailabilityDate] = useState('');
-  const [minTrustScore, setMinTrustScore] = useState('');
-  const [explain, setExplain] = useState(false);
+  const [furnishingStatus, setFurnishingStatus] = useState(() => searchParams.get('furnishingStatus') || '');
+  const [parkingCount, setParkingCount] = useState(() => searchParams.get('parkingCount') || '');
+  const [facingDirection, setFacingDirection] = useState(() => searchParams.get('facingDirection') || '');
+  const [availabilityDate, setAvailabilityDate] = useState(() => searchParams.get('availabilityDate') || '');
+  const [minTrustScore, setMinTrustScore] = useState(() => searchParams.get('minTrustScore') || '');
+  const [amenities, setAmenities] = useState<string[]>(() => {
+    const raw = searchParams.get('amenities');
+    return raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  });
+  const [explain, setExplain] = useState(() => searchParams.get('explain') === 'true');
 
-  // Bounding box bounds (updated by Leaflet map)
+  // Bounding box bounds (updated by Leaflet map only when mapBoundsFilterEnabled is checked)
   const [bbox, setBbox] = useState<{
     bboxNorthEastLat: number;
     bboxNorthEastLon: number;
     bboxSouthWestLat: number;
     bboxSouthWestLon: number;
-  } | null>(null);
+  } | null>(() => {
+    const neLat = searchParams.get('bboxNorthEastLat');
+    const neLon = searchParams.get('bboxNorthEastLon');
+    const swLat = searchParams.get('bboxSouthWestLat');
+    const swLon = searchParams.get('bboxSouthWestLon');
+    if (neLat && neLon && swLat && swLon) {
+      return {
+        bboxNorthEastLat: Number(neLat),
+        bboxNorthEastLon: Number(neLon),
+        bboxSouthWestLat: Number(swLat),
+        bboxSouthWestLon: Number(swLon),
+      };
+    }
+    return null;
+  });
 
   // Geospatial radius search
   const [geoRadiusActive, setGeoRadiusActive] = useState(false);
@@ -54,8 +87,8 @@ export default function SearchPage() {
   const [radiusKm, setRadiusKm] = useState('5');
 
   // Sorting and pagination states
-  const [sortBy, setSortBy] = useState('createdAt');
-  const [sortDir, setSortDir] = useState('desc');
+  const [sortBy, setSortBy] = useState(() => searchParams.get('sortBy') || 'createdAt');
+  const [sortDir, setSortDir] = useState(() => searchParams.get('sortDir') || 'desc');
   const [results, setResults] = useState<PropertyCard[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [totalCount, setTotalCount] = useState(0);
@@ -137,61 +170,6 @@ export default function SearchPage() {
     document.body.appendChild(script);
   }, []);
 
-  // Parse filters from URL search params on mount
-  useEffect(() => {
-    const queryParam = searchParams.get('q') || '';
-    const cityParam = searchParams.get('city') || 'Mumbai';
-    const localityParam = searchParams.get('locality') || '';
-    const typeParam = searchParams.get('propertyType') || '';
-    const purposeParam = searchParams.get('listingPurpose') || 'RENT';
-    const minPriceParam = searchParams.get('minPrice') || '';
-    const maxPriceParam = searchParams.get('maxPrice') || '';
-    const bedroomsParam = searchParams.get('bedrooms') || '';
-    const bathroomsParam = searchParams.get('bathrooms') || '';
-    const petParam = searchParams.get('petFriendly') === 'true';
-    const verifiedParam = searchParams.get('ownerVerified') === 'true';
-    
-    const furnishParam = searchParams.get('furnishingStatus') || '';
-    const parkingParam = searchParams.get('parkingCount') || '';
-    const facingParam = searchParams.get('facingDirection') || '';
-    const dateParam = searchParams.get('availabilityDate') || '';
-    const trustParam = searchParams.get('minTrustScore') || '';
-    const explainParam = searchParams.get('explain') === 'true';
-
-    const bboxNeLat = searchParams.get('bboxNorthEastLat');
-    const bboxNeLon = searchParams.get('bboxNorthEastLon');
-    const bboxSwLat = searchParams.get('bboxSouthWestLat');
-    const bboxSwLon = searchParams.get('bboxSouthWestLon');
-
-    setQ(queryParam);
-    setCity(cityParam);
-    setLocality(localityParam);
-    setPropertyType(typeParam);
-    setListingPurpose(purposeParam);
-    setMinPrice(minPriceParam);
-    setMaxPrice(maxPriceParam);
-    setBedrooms(bedroomsParam);
-    setBathrooms(bathroomsParam);
-    setPetFriendly(petParam);
-    setOwnerVerified(verifiedParam);
-    
-    setFurnishingStatus(furnishParam);
-    setParkingCount(parkingParam);
-    setFacingDirection(facingParam);
-    setAvailabilityDate(dateParam);
-    setMinTrustScore(trustParam);
-    setExplain(explainParam);
-
-    if (bboxNeLat && bboxNeLon && bboxSwLat && bboxSwLon) {
-      setBbox({
-        bboxNorthEastLat: Number(bboxNeLat),
-        bboxNorthEastLon: Number(bboxNeLon),
-        bboxSouthWestLat: Number(bboxSwLat),
-        bboxSouthWestLon: Number(bboxSwLon)
-      });
-    }
-  }, []);
-
   // Sync state changes to URL search params
   const syncParamsToUrl = useCallback(() => {
     const params: Record<string, string> = {};
@@ -212,6 +190,7 @@ export default function SearchPage() {
     if (facingDirection) params.facingDirection = facingDirection;
     if (availabilityDate) params.availabilityDate = availabilityDate;
     if (minTrustScore) params.minTrustScore = minTrustScore;
+    if (amenities.length > 0) params.amenities = amenities.join(',');
     if (explain) params.explain = 'true';
     if (sortBy) params.sortBy = sortBy;
     if (sortDir) params.sortDir = sortDir;
@@ -224,11 +203,11 @@ export default function SearchPage() {
     }
 
     setSearchParams(params, { replace: true });
-  }, [q, city, locality, propertyType, listingPurpose, minPrice, maxPrice, bedrooms, bathrooms, petFriendly, ownerVerified, furnishingStatus, parkingCount, facingDirection, availabilityDate, minTrustScore, explain, sortBy, sortDir, bbox, setSearchParams]);
+  }, [q, city, locality, propertyType, listingPurpose, minPrice, maxPrice, bedrooms, bathrooms, petFriendly, ownerVerified, furnishingStatus, parkingCount, facingDirection, availabilityDate, minTrustScore, amenities, explain, sortBy, sortDir, bbox, setSearchParams]);
 
   useEffect(() => {
     syncParamsToUrl();
-  }, [q, city, locality, propertyType, listingPurpose, minPrice, maxPrice, bedrooms, bathrooms, petFriendly, ownerVerified, furnishingStatus, parkingCount, facingDirection, availabilityDate, minTrustScore, explain, sortBy, sortDir, bbox]);
+  }, [syncParamsToUrl]);
 
   // Debounce autocomplete suggestion queries
   useEffect(() => {
@@ -325,6 +304,7 @@ export default function SearchPage() {
           facingDirection: facingDirection || undefined,
           availabilityDate: availabilityDate || undefined,
           minTrustScore: minTrustScore ? Number(minTrustScore) : undefined,
+          amenities: amenities.length > 0 ? amenities : undefined,
           bboxNorthEastLat: bbox?.bboxNorthEastLat,
           bboxNorthEastLon: bbox?.bboxNorthEastLon,
           bboxSouthWestLat: bbox?.bboxSouthWestLat,
@@ -348,11 +328,11 @@ export default function SearchPage() {
       setTotalCount(response.totalCount);
       setErrorState(null);
     } catch (err: any) {
-      if (err.name === 'CanceledError' || err.name === 'AbortError') {
+      if (err.name === 'CanceledError' || err.name === 'AbortError' || err.code === 'ERR_CANCELED') {
         return;
       }
       console.error('Search failed', err);
-      setErrorState(err.message || 'An error occurred during search. Please try again.');
+      setErrorState(getApiErrorMessage(err, 'An error occurred during search. Please try again.'));
     } finally {
       if (append) {
         setLoadMoreLoading(false);
@@ -360,12 +340,25 @@ export default function SearchPage() {
         setLoading(false);
       }
     }
-  }, [q, city, locality, propertyType, listingPurpose, minPrice, maxPrice, bedrooms, bathrooms, petFriendly, ownerVerified, geoRadiusActive, latitude, longitude, radiusKm, furnishingStatus, parkingCount, facingDirection, availabilityDate, minTrustScore, bbox, explain, sortBy, sortDir, nextCursor]);
+  }, [q, city, locality, propertyType, listingPurpose, minPrice, maxPrice, bedrooms, bathrooms, petFriendly, ownerVerified, geoRadiusActive, latitude, longitude, radiusKm, furnishingStatus, parkingCount, facingDirection, availabilityDate, minTrustScore, amenities, bbox, explain, sortBy, sortDir, nextCursor]);
 
-  // Trigger search when filter states update
+  // Trigger search when discrete filter states update
   useEffect(() => {
     executeSearch(false);
-  }, [city, listingPurpose, propertyType, bedrooms, bathrooms, petFriendly, ownerVerified, furnishingStatus, parkingCount, facingDirection, availabilityDate, minTrustScore, explain, sortBy, sortDir, geoRadiusActive, bbox]);
+  }, [city, listingPurpose, propertyType, bedrooms, bathrooms, petFriendly, ownerVerified, furnishingStatus, parkingCount, facingDirection, availabilityDate, minTrustScore, amenities, explain, sortBy, sortDir, geoRadiusActive, bbox]);
+
+  // Debounce search for typed text/price inputs after initial mount
+  const isFirstTypedMount = useRef(true);
+  useEffect(() => {
+    if (isFirstTypedMount.current) {
+      isFirstTypedMount.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      executeSearch(false);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [q, locality, minPrice, maxPrice]);
 
   // Initialize and synchronize Leaflet Map viewport bounding-box lazily
   useEffect(() => {
@@ -548,6 +541,9 @@ export default function SearchPage() {
             </h2>
             <button
               onClick={() => {
+                setQ('');
+                setCity('');
+                setListingPurpose('');
                 setLocality('');
                 setPropertyType('');
                 setMinPrice('');
@@ -562,6 +558,7 @@ export default function SearchPage() {
                 setFacingDirection('');
                 setAvailabilityDate('');
                 setMinTrustScore('');
+                setAmenities([]);
                 setExplain(false);
                 setBbox(null);
               }}
@@ -573,6 +570,16 @@ export default function SearchPage() {
 
           {/* Listing Purpose */}
           <div className="flex bg-slate-800/40 p-1 rounded-xl border border-slate-700/40">
+            <button
+              onClick={() => setListingPurpose('')}
+              className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all ${
+                listingPurpose === ''
+                  ? 'bg-primary text-primary-foreground shadow-md'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              All
+            </button>
             <button
               onClick={() => setListingPurpose('RENT')}
               className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all ${
@@ -604,6 +611,10 @@ export default function SearchPage() {
               onChange={(e) => setCity(e.target.value)}
               className="w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
             >
+              <option value="" className="bg-slate-900">All Cities</option>
+              {city && !CITIES.includes(city) && (
+                <option value={city} className="bg-slate-900">{city}</option>
+              )}
               {CITIES.map((c) => (
                 <option key={c} value={c} className="bg-slate-900">
                   {c}
@@ -754,6 +765,34 @@ export default function SearchPage() {
             />
           </div>
 
+          {/* Amenities Filter */}
+          <div className="space-y-2">
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Amenities</label>
+            <div className="flex flex-wrap gap-1.5">
+              {AMENITY_OPTIONS.map((a) => {
+                const active = amenities.includes(a.key);
+                return (
+                  <button
+                    key={a.key}
+                    type="button"
+                    onClick={() =>
+                      setAmenities((prev) =>
+                        active ? prev.filter((item) => item !== a.key) : [...prev, a.key]
+                      )
+                    }
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded-lg border transition-all ${
+                      active
+                        ? 'bg-primary/20 border-primary text-primary'
+                        : 'bg-slate-800/30 border-slate-700/50 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {a.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Minimum Trust Score */}
           <div className="space-y-2">
             <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex justify-between">
@@ -837,6 +876,15 @@ export default function SearchPage() {
                 className="rounded text-primary focus:ring-0 bg-slate-800"
               />
             </label>
+            {bbox && (
+              <button
+                type="button"
+                onClick={() => setBbox(null)}
+                className="w-full py-1.5 px-3 rounded-lg bg-slate-800/60 hover:bg-slate-800 text-xs text-indigo-300 border border-slate-700/50 transition-colors"
+              >
+                Reset Map Bounds Filter
+              </button>
+            )}
             <label className="flex items-center justify-between text-xs text-slate-400 cursor-pointer">
               <span className="flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-yellow-400" />

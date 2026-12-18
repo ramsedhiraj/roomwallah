@@ -2,9 +2,11 @@ import { useForm } from 'react-hook-form';
 import { useNavigate, Link } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as zod from 'zod';
-import { User, Mail, Phone, Lock, Sparkles, Loader2, ShieldCheck, ShieldAlert } from 'lucide-react';
-import { apiClient } from '../services/api';
+import { User, Mail, Phone, Lock, Sparkles, Loader2, ShieldAlert } from 'lucide-react';
+import { apiClient, getApiErrorMessage } from '../services/api';
+import { useAuthStore } from '../store/authStore';
 import { useState } from 'react';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 
 // Log helper defined before components to prevent TDZ ReferenceError
 const log = {
@@ -14,7 +16,13 @@ const log = {
 const registerSchema = zod.object({
   fullName: zod.string().min(2, 'Name must be at least 2 characters'),
   email: zod.string().email('Invalid email address'),
-  phone: zod.string().regex(/^\+?[1-9]\d{1,14}$/, 'Invalid phone number format (e.g. +919876543210)'),
+  phone: zod
+    .string()
+    .optional()
+    .refine(
+      (val) => !val || val.trim() === '' || /^\+?[1-9]\d{1,14}$/.test(val.trim()),
+      'Invalid phone number format (e.g. +919876543210)'
+    ),
   password: zod.string()
     .min(8, 'Password must be at least 8 characters')
     .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
@@ -30,8 +38,9 @@ type RegisterFormInputs = zod.infer<typeof registerSchema>;
 
 export default function RegisterPage() {
   const navigate = useNavigate();
+  const { setToken, setUser, setAuthenticated } = useAuthStore();
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [, setSuccess] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   // Post-registration email verification prompt state
@@ -60,18 +69,29 @@ export default function RegisterPage() {
     setError(null);
     setSuccess(null);
     try {
-      await apiClient.post('/auth/register', data);
+      const payload = {
+        ...data,
+        phone: data.phone && data.phone.trim() !== '' ? data.phone.trim() : undefined,
+      };
+      const res = await apiClient.post('/auth/register', payload);
+      const regData = res.data?.data;
+
+      if (regData?.accessToken && regData?.refreshToken) {
+        setToken(regData.accessToken);
+        localStorage.setItem('refreshToken', regData.refreshToken);
+        const profileResponse = await apiClient.get('/auth/me');
+        setUser(profileResponse.data.data);
+        setAuthenticated(true);
+        navigate('/dashboard', { replace: true });
+        return;
+      }
+
       setRegisteredEmail(data.email);
       setIsRegistered(true);
       setSuccess('Account created! Please check your email to verify your account.');
     } catch (err: any) {
       log.error('Register request failed', err);
-      if (!err.response) {
-        setError('Unable to connect to the server. Please check your connection or try again later.');
-      } else {
-        const msg = err.response?.data?.message || 'Registration failed. Email or phone number might already be in use.';
-        setError(msg);
-      }
+      setError(getApiErrorMessage(err, 'Registration failed. Email or phone number might already be in use.'));
     } finally {
       setIsLoading(false);
     }
@@ -236,7 +256,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-semibold text-slate-300 block">Phone Number</label>
+            <label className="text-sm font-semibold text-slate-300 block">Phone Number <span className="text-xs text-slate-500 font-normal">(Optional)</span></label>
             <div className="relative">
               <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
                 <Phone className="w-4 h-4" />
@@ -286,6 +306,18 @@ export default function RegisterPage() {
             )}
           </button>
         </form>
+
+          <div className="my-6 flex items-center gap-3">
+            <div className="h-px flex-1 bg-slate-800" />
+            <span className="text-xs text-slate-500 uppercase tracking-wider">or</span>
+            <div className="h-px flex-1 bg-slate-800" />
+          </div>
+
+          <GoogleSignInButton
+            role={selectedRole}
+            redirectTo="/dashboard"
+            onError={(msg) => setError(msg || null)}
+          />
 
           <p className="mt-8 text-center text-sm text-slate-400">
             Already have an account?{" "}

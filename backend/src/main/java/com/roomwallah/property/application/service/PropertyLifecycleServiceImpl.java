@@ -85,8 +85,16 @@ public class PropertyLifecycleServiceImpl implements PropertyLifecycleService {
             throw new IllegalArgumentException("User does not own this property");
         }
 
+        Instant now = Instant.now();
         property.setDeleted(true);
-        property.setDeletedAt(Instant.now());
-        propertyRepository.saveAndFlush(property);
+        property.setDeletedAt(now);
+        Property saved = propertyRepository.saveAndFlush(property);
+
+        eventPublisherPort.publish(PropertyArchivedEvent.builder()
+            .propertyId(saved.getId())
+            .listingRef(saved.getListingRef())
+            .ownerId(saved.getOwnerId())
+            .archivedAt(now)
+            .build());
     }
 }

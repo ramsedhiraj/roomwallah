@@ -12,7 +12,7 @@ import {
   AlertCircle,
   Check
 } from 'lucide-react';
-import { apiClient } from '../services/api';
+import { apiClient, getApiErrorMessage } from '../services/api';
 import { PropertyType, ListingPurpose, FurnishingStatus, AreaUnit, PropertyVisibility } from '../types';
 
 interface FormState {
@@ -265,7 +265,7 @@ export default function EditPropertyPage() {
       }, 2000);
     } catch (err: any) {
       console.error(err);
-      setError(err.response?.data?.message || 'Update failed. Please check validation errors.');
+      setError(getApiErrorMessage(err, 'Update failed. Please check validation errors.'));
     } finally {
       setSaving(false);
     }
@@ -484,25 +484,26 @@ export default function EditPropertyPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Address Line 1</label>
+                  <label className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Complete Address *</label>
                   <input
                     type="text"
                     name="addressLine1"
                     value={formData.addressLine1}
                     onChange={handleChange}
+                    required
                     placeholder="Street Address, Block Number"
                     className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-slate-200 text-sm transition-all"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Address Line 2</label>
+                  <label className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Locality / Neighbourhood</label>
                   <input
                     type="text"
                     name="addressLine2"
                     value={formData.addressLine2}
                     onChange={handleChange}
-                    placeholder="Apartment name, Suite, Phase"
+                    placeholder="e.g. Baner, Bandra West"
                     className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-slate-200 text-sm transition-all"
                   />
                 </div>

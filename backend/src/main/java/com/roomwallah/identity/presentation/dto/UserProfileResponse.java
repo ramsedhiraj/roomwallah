@@ -14,4 +14,10 @@ public class UserProfileResponse {
     private final String email;
     private final String phone;
     private final UserRole role;
+    private final String accessToken;
+    private final String refreshToken;
+    private final String tokenType;
+    private final boolean emailVerified;
+    private final boolean phoneVerified;
+    private final boolean identityVerified;
 }

@@ -95,6 +95,13 @@ public class GlobalExceptionHandler {
         return ApiResponse.error("Resource not found: " + ex.getResourcePath());
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResponse<Void> handleMaxUploadSizeExceededException(org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        log.warn("File upload exceeded maximum allowed size: {}", ex.getMessage());
+        return ApiResponse.error("Uploaded file exceeds the maximum allowed size (20MB).");
+    }
+
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ApiResponse<Void> handleGenericException(Exception ex) {

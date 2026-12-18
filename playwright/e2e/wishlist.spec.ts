@@ -88,7 +88,7 @@ test.describe('RoomWallah Phase 4 - Wishlist E2E Tests', () => {
     await page.fill('input[placeholder*="name@example.com"]', 'rohan@tenant.com');
     await page.fill('input[placeholder="••••••••"]', 'password123');
     await page.click('button[type="submit"]');
-    await page.waitForURL('/');
+    await page.waitForURL('/dashboard');
   }
 
   test('1. Guest attempting to access wishlist is redirected to login', async ({ page }) => {

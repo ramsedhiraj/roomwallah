@@ -59,6 +59,7 @@ export interface SearchParams {
   facingDirection?: string;
   availabilityDate?: string;
   minTrustScore?: number;
+  amenities?: string[];
   bboxNorthEastLat?: number;
   bboxNorthEastLon?: number;
   bboxSouthWestLat?: number;
@@ -92,7 +93,11 @@ export interface TrendingQueryItem {
 export async function searchProperties(params: SearchParams, signal?: AbortSignal): Promise<SearchResponse> {
   const cleanParams: Record<string, string | number | boolean> = {};
   Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== '') {
+    if (Array.isArray(value)) {
+      if (value.length > 0) {
+        cleanParams[key] = value.join(',');
+      }
+    } else if (value !== undefined && value !== null && value !== '') {
       cleanParams[key] = value;
     }
   });

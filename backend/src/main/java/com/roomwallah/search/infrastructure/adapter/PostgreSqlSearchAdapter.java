@@ -90,8 +90,13 @@ public class PostgreSqlSearchAdapter implements SearchEnginePort {
         StringBuilder whereClause = new StringBuilder(" WHERE sd.property_status = 'ACTIVE'");
 
         if (hasText) {
-            whereClause.append(" AND to_tsvector('english', sd.title || ' ' || coalesce(sd.description, '')) @@ plainto_tsquery('english', :textQuery)");
+            whereClause.append(" AND (to_tsvector('english', sd.title || ' ' || coalesce(sd.description, '')) @@ plainto_tsquery('english', :textQuery)");
+            whereClause.append(" OR LOWER(sd.title) LIKE LOWER(:textLike)");
+            whereClause.append(" OR LOWER(coalesce(sd.description, '')) LIKE LOWER(:textLike)");
+            whereClause.append(" OR LOWER(sd.city) LIKE LOWER(:textLike)");
+            whereClause.append(" OR LOWER(sd.locality) LIKE LOWER(:textLike))");
             params.put("textQuery", query.getText());
+            params.put("textLike", "%" + query.getText().trim() + "%");
         }
 
         buildFilterConditions(whereClause, filter, params);
@@ -210,8 +215,13 @@ public class PostgreSqlSearchAdapter implements SearchEnginePort {
         Map<String, Object> params = new HashMap<>();
 
         if (hasText) {
-            countSql.append(" AND to_tsvector('english', sd.title || ' ' || coalesce(sd.description, '')) @@ plainto_tsquery('english', :textQuery)");
+            countSql.append(" AND (to_tsvector('english', sd.title || ' ' || coalesce(sd.description, '')) @@ plainto_tsquery('english', :textQuery)");
+            countSql.append(" OR LOWER(sd.title) LIKE LOWER(:textLike)");
+            countSql.append(" OR LOWER(coalesce(sd.description, '')) LIKE LOWER(:textLike)");
+            countSql.append(" OR LOWER(sd.city) LIKE LOWER(:textLike)");
+            countSql.append(" OR LOWER(sd.locality) LIKE LOWER(:textLike))");
             params.put("textQuery", query.getText());
+            params.put("textLike", "%" + query.getText().trim() + "%");
         }
 
         buildFilterConditions(countSql, filter, params);
@@ -239,12 +249,12 @@ public class PostgreSqlSearchAdapter implements SearchEnginePort {
 
     private void buildFilterConditions(StringBuilder where, SearchFilter filter, Map<String, Object> params) {
         if (filter.getCity() != null && !filter.getCity().isBlank()) {
-            where.append(" AND sd.city = :city");
-            params.put("city", filter.getCity());
+            where.append(" AND LOWER(sd.city) = LOWER(:city)");
+            params.put("city", filter.getCity().trim());
         }
         if (filter.getLocality() != null && !filter.getLocality().isBlank()) {
-            where.append(" AND sd.locality = :locality");
-            params.put("locality", filter.getLocality());
+            where.append(" AND LOWER(sd.locality) LIKE LOWER(:localityLike)");
+            params.put("localityLike", "%" + filter.getLocality().trim() + "%");
         }
         if (filter.getPropertyType() != null && !filter.getPropertyType().isBlank()) {
             where.append(" AND sd.property_type = :propertyType");
@@ -318,6 +328,17 @@ public class PostgreSqlSearchAdapter implements SearchEnginePort {
             params.put("neLat", filter.getBboxNorthEastLat());
             params.put("swLon", filter.getBboxSouthWestLon());
             params.put("neLon", filter.getBboxNorthEastLon());
+        }
+        if (filter.getAmenities() != null && !filter.getAmenities().isEmpty()) {
+            int idx = 0;
+            for (String amenity : filter.getAmenities()) {
+                if (amenity != null && !amenity.isBlank()) {
+                    String paramName = "amenity_" + idx++;
+                    where.append(" AND EXISTS (SELECT 1 FROM property_amenities pa WHERE pa.property_id = sd.property_id AND LOWER(pa.amenity) = LOWER(:")
+                            .append(paramName).append("))");
+                    params.put(paramName, amenity.trim());
+                }
+            }
         }
     }
 

@@ -18,3 +18,7 @@ logging:
   level:
     root: ERROR
     com.roomwallah: INFO
+
+roomwallah:
+  auth:
+    allow-mock-google: true

@@ -82,4 +82,7 @@ public class CreatePropertyRequest {
 
     // Extensible amenities list
     private Set<String> amenities = new HashSet<>();
+
+    // Simplified workflow: publish immediately unless explicitly saved as draft
+    private Boolean publishImmediately;
 }
